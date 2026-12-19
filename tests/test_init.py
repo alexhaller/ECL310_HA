@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest.mock import patch
 
-from homeassistant.components.number import ATTR_VALUE, SERVICE_SET_VALUE
-from homeassistant.components.select import ATTR_OPTION, SERVICE_SELECT_OPTION
+from homeassistant.components.number import NumberService, NumberServiceArgument
+from homeassistant.components.select import SelectService, SelectServiceArgument
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant
@@ -86,8 +86,8 @@ async def test_number_writes_scaled_value(
 
     await hass.services.async_call(
         "number",
-        SERVICE_SET_VALUE,
-        {ATTR_ENTITY_ID: entity_id, ATTR_VALUE: 22.0},
+        NumberService.SET_VALUE,
+        {ATTR_ENTITY_ID: entity_id, NumberServiceArgument.VALUE: 22.0},
         blocking=True,
     )
 
@@ -104,10 +104,10 @@ async def test_select_writes_mode(
 
     await hass.services.async_call(
         "select",
-        SERVICE_SELECT_OPTION,
+        SelectService.SELECT_OPTION,
         {
             ATTR_ENTITY_ID: _entity_id(hass, "select", "heating_op_mode"),
-            ATTR_OPTION: "comfort",
+            SelectServiceArgument.OPTION: "comfort",
         },
         blocking=True,
     )
