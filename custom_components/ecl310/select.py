@@ -9,7 +9,7 @@ from homeassistant.components.select import SelectEntity, SelectEntityDescriptio
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import BaseEntity, ECL310ConfigEntry, ECL310Coordinator
+from . import BaseEntity, ECL310ConfigEntry
 from .const import (
     OPERATING_MODES,
     REG_HEATING_OP_MODE,
@@ -64,15 +64,6 @@ class ECL310SelectEntity(BaseEntity, SelectEntity):
     """An operating mode selector for the ECL 310."""
 
     entity_description: ECL310SelectDescription
-
-    def __init__(
-        self,
-        coordinator: ECL310Coordinator,
-        description: ECL310SelectDescription,
-    ) -> None:
-        super().__init__(coordinator)
-        self.entity_description = description
-        self._attr_unique_id = f"{self._base_id}_{description.key}"
 
     @property
     def current_option(self) -> str | None:

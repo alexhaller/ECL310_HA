@@ -221,15 +221,6 @@ class ECL310SensorEntity(BaseEntity, SensorEntity):
 
     entity_description: ECL310SensorDescription
 
-    def __init__(
-        self,
-        coordinator: ECL310Coordinator,
-        description: ECL310SensorDescription,
-    ) -> None:
-        super().__init__(coordinator)
-        self.entity_description = description
-        self._attr_unique_id = f"{self._base_id}_{description.key}"
-
     @property
     def native_value(self) -> float | int | None:
         return self.entity_description.value_fn(self._device)
