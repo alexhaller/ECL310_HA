@@ -166,3 +166,25 @@ async def test_write_waits_for_the_running_poll(device: ECL310Device) -> None:
 
     assert requests == ["read"] * 5 + ["write"]
     assert FakeModbusClient.instances[0].writes == [(REG_HEATING_COMFORT_TEMP, 223)]
+
+
+@pytest.mark.parametrize(
+    ("poll", "blocks"),
+    [
+        ("async_update_slow", {10200, 10499, 10504, 4210, 6011}),
+        ("async_update_fast", {6005, 10202, 4200, 11179, 12189}),
+    ],
+)
+async def test_poll_fails_when_every_block_is_refused(
+    device: ECL310Device, poll: str, blocks: set[int]
+) -> None:
+    """A controller that answers nothing must not count as a successful poll."""
+    client = FakeModbusClient.instances[0]
+    client.refuse_reads = blocks
+
+    with pytest.raises(ConnectionError, match="refused every register block"):
+        await getattr(device, poll)()
+
+    # One block that answers is enough, e.g. a unit without a Sonometer
+    client.refuse_reads = blocks - {10200, 10202}
+    await getattr(device, poll)()
