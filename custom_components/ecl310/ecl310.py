@@ -44,6 +44,8 @@ class ECL310Device:
         self._lock = asyncio.Lock()
         # Register blocks whose last read the controller answered with an error
         self._failed_blocks: set[str] = set()
+        # Whether the controller answered any block of the poll that is running
+        self._poll_answered = False
 
         # Input register values
         self.outside_temp: float | None = None
@@ -119,6 +121,7 @@ class ECL310Device:
             client = self._client
             assert client is not None
             slave = self._slave
+            self._poll_answered = False
             try:
                 await self._read_outside_temp(client, slave)
                 await self._read_outside_minmax(client, slave)
@@ -126,6 +129,7 @@ class ECL310Device:
                 await self._read_sonometer_totals(client, slave)
             except ModbusException as err:
                 raise ConnectionError(f"Modbus read error: {err}") from err
+            self._raise_if_nothing_answered()
 
     async def async_update_fast(self) -> None:
         """Read fast registers: circuit temps, op modes, setpoints, sonometer live."""
@@ -134,6 +138,7 @@ class ECL310Device:
             client = self._client
             assert client is not None
             slave = self._slave
+            self._poll_answered = False
             try:
                 await self._read_sonometer_live(client, slave)
                 await self._read_circuit_temperatures(client, slave)
@@ -142,6 +147,16 @@ class ECL310Device:
                 await self._read_holding_warmwater_setpoints(client, slave)
             except ModbusException as err:
                 raise ConnectionError(f"Modbus read error: {err}") from err
+            self._raise_if_nothing_answered()
+
+    def _raise_if_nothing_answered(self) -> None:
+        """Fail a poll whose every block the controller refused.
+
+        Single refused blocks are normal, e.g. without a Sonometer; a poll
+        without any answer is a controller that cannot be read.
+        """
+        if not self._poll_answered:
+            raise ConnectionError("ECL 310 refused every register block of the poll")
 
     async def _read(
         self, block: str, request: Awaitable[Any], *fields: str
@@ -167,6 +182,7 @@ class ECL310Device:
         if block in self._failed_blocks:
             self._failed_blocks.discard(block)
             _LOGGER.info("%s read works again", block)
+        self._poll_answered = True
         registers: list[int] = result.registers
         return registers
 

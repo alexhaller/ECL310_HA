@@ -14,10 +14,12 @@ from homeassistant.const import (
     ATTR_DEVICE_CLASS,
     ATTR_ENTITY_ID,
     ATTR_UNIT_OF_MEASUREMENT,
+    STATE_UNAVAILABLE,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from pymodbus.pdu import ExceptionResponse
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ecl310.const import (
@@ -248,6 +250,58 @@ async def test_failed_setup_closes_the_connection(
 
         assert config_entry.state is ConfigEntryState.SETUP_RETRY
         assert close.call_count == len(modbus.instances) >= 1
+
+
+async def test_setup_is_retried_when_the_controller_refuses_every_read(
+    hass: HomeAssistant,
+    modbus: type[FakeModbusClient],
+    config_entry: MockConfigEntry,
+) -> None:
+    with (
+        patch.object(
+            FakeModbusClient,
+            "read_input_registers",
+            autospec=True,
+            return_value=ExceptionResponse(4, exception_code=2),
+        ),
+        patch.object(
+            FakeModbusClient,
+            "read_holding_registers",
+            autospec=True,
+            return_value=ExceptionResponse(3, exception_code=2),
+        ),
+    ):
+        config_entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+    assert not modbus.instances[0].connected
+
+
+async def test_entities_are_unavailable_while_every_read_is_refused(
+    hass: HomeAssistant,
+    modbus: type[FakeModbusClient],
+    config_entry: MockConfigEntry,
+) -> None:
+    await _setup(hass, config_entry)
+    coordinator = config_entry.runtime_data.coordinator
+    entity_id = _entity_id(hass, "sensor", "heating_flow_temp")
+
+    modbus.instances[0].refuse_reads = {6005, 10202, 4200, 11179, 12189}
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    assert not coordinator.last_update_success
+    assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
+
+    # Only the Sonometer is missing: the poll counts again
+    modbus.instances[0].refuse_reads = {6005}
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    assert coordinator.last_update_success
+    assert float(hass.states.get(entity_id).state) == 45.0
 
 
 async def test_diagnostics(
