@@ -12,7 +12,7 @@ Key files:
 - `custom_components/ecl310/__init__.py` — two coordinators (`slow_coordinator` 30 s fixed, `adaptive_coordinator` 30 s idle / configurable active), `BaseEntity`, `async_setup_entry`, `async_unload_entry`
 - `custom_components/ecl310/config_flow.py` — required user inputs: host, port (default 502), slave_id (default 1); options: active_interval (default 5 s)
 - `custom_components/ecl310/const.py` — DOMAIN, all register address constants, OPERATING_MODES mapping
-- Platforms: `sensor.py` (21 sensors), `number.py` (4 setpoints), `select.py` (2 operating modes)
+- Platforms: `sensor.py` (17 sensors: 11 controller, 6 Sonometer), `number.py` (4 setpoints), `select.py` (2 operating modes)
 
 ## Coordinator architecture
 
@@ -55,6 +55,6 @@ The Sonometer 40 is connected to the ECL 310 via M-Bus (not directly via Modbus/
 - **Domain**: `ecl310`; `requirements: ["pymodbus>=3.10.0"]` — HA core does not install pymodbus by itself (only its Modbus integration declares it, pinned `==3.13.1` in HA 2026.11), so it must be declared. Keep it a lower bound, never an exact pin: an exact pin other than core Modbus's would break that integration. 3.10 is the first release with the `device_id=` keyword
 - **Brand**: `custom_components/ecl310/brand/icon.png` (256×256) + `brand/icon@2x.png` (512×512)
 - **`.releaserc.json`** `prepareCmd` path: `custom_components/ecl310/manifest.json`
-- **Sonometer 40**: exposed as a separate HA sub-device (`via_device=(DOMAIN, host)`); its sensors live in `sensor.py` as `SonometerSensorEntity`
+- **Sonometer 40**: exposed as a separate HA sub-device (`via_device_id` = registry id of the controller device); its sensors live in `sensor.py` as `SonometerSensorEntity`
 - **Status registers** 4210/4211: raw integer sensors — value mapping unknown, update if Danfoss documentation clarifies
 - **Saving temp bounds**: heating 5–26 °C, warmwater 40–75 °C (verify against device manual if needed)
