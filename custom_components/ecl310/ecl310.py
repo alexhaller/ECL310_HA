@@ -10,7 +10,7 @@ from homeassistant.exceptions import HomeAssistantError
 from pymodbus.client import AsyncModbusTcpClient
 from pymodbus.exceptions import ModbusException
 
-from .const import REG_OUTSIDE_MAX, REG_OUTSIDE_MIN
+from .const import REG_OUTSIDE_MAX, REG_OUTSIDE_MIN, REG_OUTSIDE_TEMP
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -84,6 +84,23 @@ class ECL310Device:
                 raise ConnectionError(
                     f"Cannot connect to ECL310 at {self._host}:{self._port}"
                 )
+
+    async def async_probe(self) -> None:
+        """Connect and read the outside temperature, a register every unit has.
+
+        Raises ConnectionError if the controller is unreachable or does not
+        answer the read with a value.
+        """
+        await self.async_connect()
+        assert self._client is not None
+        try:
+            result = await self._client.read_input_registers(
+                REG_OUTSIDE_TEMP, count=1, device_id=self._slave
+            )
+        except ModbusException as err:
+            raise ConnectionError(f"Modbus read error: {err}") from err
+        if result.isError():
+            raise ConnectionError(f"ECL 310 refused the test read: {result}")
 
     async def async_close(self) -> None:
         """Close the Modbus TCP connection."""
