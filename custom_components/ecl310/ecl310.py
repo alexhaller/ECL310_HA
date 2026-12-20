@@ -37,9 +37,9 @@ def _u32(high: int, low: int) -> int:
     return (high << 16) | low
 
 
-def _temp(raw: int, scale: float = 0.01, decimals: int = 1) -> float | None:
+def _temp(raw: int, decimals: int = 1) -> float | None:
     """Convert a raw register value to °C, returning None for sentinel/error values."""
-    v = round(_s16(raw) * scale, decimals)
+    v = round(_s16(raw) * 0.01, decimals)
     return v if -40.0 <= v <= 130.0 else None
 
 

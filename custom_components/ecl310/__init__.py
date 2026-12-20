@@ -165,7 +165,3 @@ class BaseEntity(CoordinatorEntity[ECL310Coordinator]):
     @property
     def device_info(self) -> DeviceInfo:
         return main_device_info(self._base_id)
-
-    def _handle_coordinator_update(self) -> None:
-        self._device = self.coordinator.data
-        super()._handle_coordinator_update()
