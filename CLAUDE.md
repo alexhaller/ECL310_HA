@@ -11,7 +11,7 @@ Key files:
 - `custom_components/ecl310/ecl310.py` — device communication layer; all Modbus reads/writes; `async_update_slow()` and `async_update_fast()` read separate register subsets
 - `custom_components/ecl310/__init__.py` — two coordinators (`slow_coordinator` 30 s fixed, `adaptive_coordinator` 30 s idle / configurable active), `BaseEntity`, `async_setup_entry`, `async_unload_entry`
 - `custom_components/ecl310/config_flow.py` — required user inputs: host, port (default 502), slave_id (default 1); options: active_interval (default 5 s)
-- `custom_components/ecl310/const.py` — DOMAIN, all register address constants, OPERATING_MODES mapping
+- `custom_components/ecl310/const.py` — DOMAIN, register address constants (the start of every block read and every register written), OPERATING_MODES mapping
 - Platforms: `sensor.py` (17 sensors: 11 controller, 6 Sonometer), `number.py` (4 setpoints), `select.py` (2 operating modes)
 
 ## Coordinator architecture
