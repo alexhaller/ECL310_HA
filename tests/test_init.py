@@ -195,6 +195,10 @@ async def test_select_writes_mode(
     )
 
     assert (REG_HEATING_OP_MODE, 2) in modbus.instances[0].writes
+    # The status sensor reads the same register, so the same refresh updates it
+    status = hass.states.get(_entity_id(hass, "sensor", "heating_op_mode_status"))
+    assert status is not None
+    assert status.state == "2"
 
 
 async def test_poll_speeds_up_while_heat_flows(
