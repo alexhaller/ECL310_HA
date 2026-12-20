@@ -90,6 +90,22 @@ async def test_cannot_connect_when_the_test_read_fails(
     assert not modbus.instances[0].connected
 
 
+async def test_unexpected_error_is_unknown_and_logged(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A bug must not be passed off as a controller that cannot be reached."""
+    with patch(
+        "custom_components.ecl310.config_flow.ECL310Device.async_probe",
+        side_effect=RuntimeError("boom"),
+    ):
+        result = await _submit(hass, {"host": HOST})
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "unknown"}
+    assert "Unexpected error testing the connection" in caplog.text
+    assert "RuntimeError: boom" in caplog.text
+
+
 @pytest.mark.usefixtures("modbus")
 async def test_already_configured(
     hass: HomeAssistant, config_entry: MockConfigEntry

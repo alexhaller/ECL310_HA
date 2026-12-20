@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import probatio
@@ -14,6 +15,7 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
+from pymodbus.exceptions import ModbusException
 
 from .const import (
     CONF_ACTIVE_INTERVAL,
@@ -24,6 +26,8 @@ from .const import (
     DOMAIN,
 )
 from .ecl310 import ECL310Device
+
+_LOGGER = logging.getLogger(__name__)
 
 STEP_USER_SCHEMA = probatio.Schema(
     {
@@ -62,7 +66,8 @@ class ECL310ConfigFlow(ConfigFlow, domain=DOMAIN):
                 await _test_connection(host, port, slave)
             except CannotConnect:
                 errors["base"] = "cannot_connect"
-            except Exception:  # noqa: BLE001
+            except Exception:
+                _LOGGER.exception("Unexpected error testing the connection")
                 errors["base"] = "unknown"
             else:
                 await self.async_set_unique_id(host)
@@ -100,7 +105,8 @@ class ECL310ConfigFlow(ConfigFlow, domain=DOMAIN):
                 await _test_connection(host, port, slave)
             except CannotConnect:
                 errors["base"] = "cannot_connect"
-            except Exception:  # noqa: BLE001
+            except Exception:
+                _LOGGER.exception("Unexpected error testing the connection")
                 errors["base"] = "unknown"
             else:
                 if any(
@@ -160,7 +166,7 @@ async def _test_connection(host: str, port: int, slave: int) -> None:
     device = ECL310Device(host=host, port=port, slave=slave)
     try:
         await device.async_probe()
-    except Exception as err:
+    except (ModbusException, OSError) as err:
         raise CannotConnect from err
     finally:
         await device.async_close()
