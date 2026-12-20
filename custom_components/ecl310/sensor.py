@@ -123,14 +123,12 @@ ECL310_SENSORS: tuple[ECL310SensorDescription, ...] = (
         translation_key="heating_op_mode_status",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: d.heating_op_mode,
-        slow=True,
     ),
     ECL310SensorDescription(
         key="warmwater_op_mode_status",
         translation_key="warmwater_op_mode_status",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: d.warmwater_op_mode,
-        slow=True,
     ),
 )
 
