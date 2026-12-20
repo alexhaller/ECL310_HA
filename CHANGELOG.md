@@ -1,3 +1,9 @@
+## [3.1.4](https://github.com/alexhaller/ECL310_HA/compare/v3.1.3...v3.1.4) (2026-12-20)
+
+### Bug Fixes
+
+* reload the entry once after a reconfigure ([afe61ce](https://github.com/alexhaller/ECL310_HA/commit/afe61ce8c5fdbc59af84859c05a88217b634bdcd))
+
 ## [3.1.3](https://github.com/alexhaller/ECL310_HA/compare/v3.1.2...v3.1.3) (2026-11-27)
 
 ### Bug Fixes
