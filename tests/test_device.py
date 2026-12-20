@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+from unittest.mock import patch
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
@@ -104,3 +106,63 @@ async def test_refused_block_clears_its_values_and_warns_once(
     assert device.heating_flow_temp == 45.0
     assert device.failed_blocks == frozenset()
     assert "Circuit temperature read works again" in caplog.text
+
+
+async def test_concurrent_polls_connect_once(modbus: type[FakeModbusClient]) -> None:
+    """Both coordinators poll at the same moment after a dropped connection."""
+    connects = 0
+
+    async def connect(self: FakeModbusClient) -> bool:
+        nonlocal connects
+        connects += 1
+        await asyncio.sleep(0)
+        self.connected = True
+        return True
+
+    unit = ECL310Device(host=HOST, port=502, slave=1)
+    with patch.object(FakeModbusClient, "connect", connect):
+        await asyncio.gather(unit.async_update_slow(), unit.async_update_fast())
+
+    assert connects == 1
+    assert len(modbus.instances) == 1
+    assert unit.outside_temp == -3.5
+    assert unit.heating_flow_temp == 45.0
+
+
+async def test_write_waits_for_the_running_poll(device: ECL310Device) -> None:
+    """A write must not land between the requests of a poll."""
+    requests: list[str] = []
+    read_input = FakeModbusClient.read_input_registers
+    read_holding = FakeModbusClient.read_holding_registers
+    write_register = FakeModbusClient.write_register
+
+    async def slow_read_input(
+        self: FakeModbusClient, address: int, count: int, device_id: int
+    ):
+        requests.append("read")
+        await asyncio.sleep(0)
+        return await read_input(self, address, count, device_id)
+
+    async def slow_read_holding(
+        self: FakeModbusClient, address: int, count: int, device_id: int
+    ):
+        requests.append("read")
+        await asyncio.sleep(0)
+        return await read_holding(self, address, count, device_id)
+
+    async def write(self: FakeModbusClient, address: int, value: int, device_id: int):
+        requests.append("write")
+        return await write_register(self, address, value, device_id)
+
+    with (
+        patch.object(FakeModbusClient, "read_input_registers", slow_read_input),
+        patch.object(FakeModbusClient, "read_holding_registers", slow_read_holding),
+        patch.object(FakeModbusClient, "write_register", write),
+    ):
+        await asyncio.gather(
+            device.async_update_fast(),
+            device.async_set_temperature(REG_HEATING_COMFORT_TEMP, 22.3, 0.1),
+        )
+
+    assert requests == ["read"] * 5 + ["write"]
+    assert FakeModbusClient.instances[0].writes == [(REG_HEATING_COMFORT_TEMP, 223)]
