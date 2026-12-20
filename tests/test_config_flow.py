@@ -214,6 +214,24 @@ async def test_reconfigure_moves_the_host_and_keeps_the_identity(
 
 
 @pytest.mark.usefixtures("modbus")
+async def test_reconfigure_shows_the_error_of_a_failed_connection_test(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    config_entry.add_to_hass(hass)
+    result = await config_entry.start_reconfigure_flow(hass)
+
+    with patch.object(FakeModbusClient, "connect", autospec=True, return_value=False):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"host": "192.168.1.99", "port": 1502, CONF_SLAVE: 2}
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert config_entry.data == ENTRY_DATA
+
+
+@pytest.mark.usefixtures("modbus")
 async def test_reconfigure_refuses_the_host_of_another_entry(
     hass: HomeAssistant, config_entry: MockConfigEntry
 ) -> None:

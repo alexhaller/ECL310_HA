@@ -58,26 +58,14 @@ class ECL310ConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            host: str = user_input[CONF_HOST].strip()
-            port: int = user_input[CONF_PORT]
-            slave: int = user_input[CONF_SLAVE]
-
-            try:
-                await _test_connection(host, port, slave)
-            except CannotConnect:
-                errors["base"] = "cannot_connect"
-            except Exception:
-                _LOGGER.exception("Unexpected error testing the connection")
-                errors["base"] = "unknown"
-            else:
+            data, errors = await _validate(user_input)
+            if not errors:
+                host: str = data[CONF_HOST]
                 await self.async_set_unique_id(host)
                 self._abort_if_unique_id_configured()
                 # An entry moved to this host with Reconfigure keeps its old id
                 self._async_abort_entries_match({CONF_HOST: host})
-                return self.async_create_entry(
-                    title=f"ECL 310 ({host})",
-                    data={CONF_HOST: host, CONF_PORT: port, CONF_SLAVE: slave},
-                )
+                return self.async_create_entry(title=f"ECL 310 ({host})", data=data)
 
         return self.async_show_form(
             step_id="user",
@@ -97,18 +85,9 @@ class ECL310ConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            host: str = user_input[CONF_HOST].strip()
-            port: int = user_input[CONF_PORT]
-            slave: int = user_input[CONF_SLAVE]
-
-            try:
-                await _test_connection(host, port, slave)
-            except CannotConnect:
-                errors["base"] = "cannot_connect"
-            except Exception:
-                _LOGGER.exception("Unexpected error testing the connection")
-                errors["base"] = "unknown"
-            else:
+            data, errors = await _validate(user_input)
+            if not errors:
+                host: str = data[CONF_HOST]
                 if any(
                     host in (other.unique_id, other.data.get(CONF_HOST))
                     for other in self._async_current_entries(include_ignore=True)
@@ -116,9 +95,7 @@ class ECL310ConfigFlow(ConfigFlow, domain=DOMAIN):
                 ):
                     return self.async_abort(reason="already_configured")
                 return self.async_update_reload_and_abort(
-                    entry,
-                    title=f"ECL 310 ({host})",
-                    data_updates={CONF_HOST: host, CONF_PORT: port, CONF_SLAVE: slave},
+                    entry, title=f"ECL 310 ({host})", data_updates=data
                 )
 
         current = user_input or entry.data
@@ -159,6 +136,26 @@ class ECL310OptionsFlow(OptionsFlowWithReload):
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)
+
+
+async def _validate(
+    user_input: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Return the entry data of a submitted form and the errors of testing it."""
+    data: dict[str, Any] = {
+        CONF_HOST: user_input[CONF_HOST].strip(),
+        CONF_PORT: user_input[CONF_PORT],
+        CONF_SLAVE: user_input[CONF_SLAVE],
+    }
+    errors: dict[str, str] = {}
+    try:
+        await _test_connection(data[CONF_HOST], data[CONF_PORT], data[CONF_SLAVE])
+    except CannotConnect:
+        errors["base"] = "cannot_connect"
+    except Exception:
+        _LOGGER.exception("Unexpected error testing the connection")
+        errors["base"] = "unknown"
+    return data, errors
 
 
 async def _test_connection(host: str, port: int, slave: int) -> None:
