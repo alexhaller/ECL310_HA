@@ -11,9 +11,77 @@ from homeassistant.exceptions import HomeAssistantError
 from pymodbus.exceptions import ModbusIOException
 
 from custom_components.ecl310.const import REG_HEATING_COMFORT_TEMP
-from custom_components.ecl310.ecl310 import ECL310Device, _temp
+from custom_components.ecl310.ecl310 import (
+    _FAST_BLOCKS,
+    _SLOW_BLOCKS,
+    ECL310Device,
+    _Block,
+    _temp,
+)
 
 from .conftest import HOST, FakeModbusClient
+
+BLOCKS = (*_SLOW_BLOCKS, *_FAST_BLOCKS)
+
+# A register image unlike the one of conftest: temperatures below zero and
+# 32-bit values that need their high register
+IMAGE_INPUT: dict[int, int] = {
+    10200: (-1234) & 0xFFFF,
+    10202: (-50) & 0xFFFF,
+    10203: 4567,
+    10204: (-125) & 0xFFFF,
+    10205: 12999,
+    10499: (-3999) & 0xFFFF,
+    10504: (-250) & 0xFFFF,
+    6005: 6543,
+    6006: (-1) & 0xFFFF,
+    6007: 0x0001,  # flow 0x00010002
+    6008: 0x0002,
+    6009: 0x0002,  # power 0x0002FFFF
+    6010: 0xFFFF,
+    6011: 0x0012,  # volume 1234567
+    6012: 0xD687,
+    6013: 0x075B,  # energy 123456789
+    6014: 0xCD15,
+}
+IMAGE_HOLDING: dict[int, int] = {
+    4200: 4,
+    4201: 0,
+    4210: 65535,
+    4211: 17,
+    11179: 255,
+    11180: (-35) & 0xFFFF,
+    12189: 555,
+    12190: 401,
+}
+IMAGE_VALUES: dict[str, float] = {
+    "outside_temp": -12.3,
+    "outside_temp_min": -40.0,
+    "outside_temp_max": -2.5,
+    "heating_flow_temp": -0.5,
+    "warmwater_flow_temp": 45.7,
+    "heating_return_temp": -1.2,
+    "warmwater_return_temp": 130.0,
+    "sonometer_t_flow": 65.43,
+    "sonometer_t_return": -0.01,
+    "sonometer_flow": 6553.8,
+    "sonometer_power": 19660.7,
+    "sonometer_volume": 123456.7,
+    "sonometer_energy": 12345679.0,
+    "heating_op_mode": 4,
+    "warmwater_op_mode": 0,
+    # Unsigned: a status is not a temperature
+    "heating_status": 65535,
+    "warmwater_status": 17,
+    "heating_comfort_temp": 25.5,
+    "heating_saving_temp": -3.5,
+    "warmwater_comfort_temp": 55.5,
+    "warmwater_saving_temp": 40.1,
+}
+
+
+def _values(unit: ECL310Device) -> dict[str, float | None]:
+    return {key: value for key, value in vars(unit).items() if not key.startswith("_")}
 
 
 @pytest.fixture
@@ -188,3 +256,44 @@ async def test_poll_fails_when_every_block_is_refused(
     # One block that answers is enough, e.g. a unit without a Sonometer
     client.refuse_reads = blocks - {10200, 10202}
     await getattr(device, poll)()
+
+
+def test_table_names_every_value_once() -> None:
+    """Every value of the device is read by exactly one block of one poll."""
+    attributes = [value.attribute for block in BLOCKS for value in block.values]
+
+    assert sorted(attributes) == sorted(_values(ECL310Device(HOST, 502, 1)))
+    assert len({block.name for block in BLOCKS}) == len(BLOCKS)
+    # A value added to the table needs an expectation in the image
+    assert set(IMAGE_VALUES) == set(attributes)
+
+
+@pytest.mark.parametrize("attribute", IMAGE_VALUES)
+async def test_decoded_value(device: ECL310Device, attribute: str) -> None:
+    client = FakeModbusClient.instances[0]
+    client.input.update(IMAGE_INPUT)
+    client.holding.update(IMAGE_HOLDING)
+
+    await device.async_update_slow()
+    await device.async_update_fast()
+
+    assert getattr(device, attribute) == IMAGE_VALUES[attribute]
+
+
+@pytest.mark.parametrize("block", BLOCKS, ids=lambda block: block.name)
+async def test_refused_block_clears_only_its_own_values(
+    device: ECL310Device, block: _Block
+) -> None:
+    """E.g. a unit without a Sonometer keeps every controller value."""
+    before = _values(device)
+    own = {value.attribute for value in block.values}
+    FakeModbusClient.instances[0].refuse_reads = {block.start}
+
+    await device.async_update_slow()
+    await device.async_update_fast()
+
+    assert _values(device) == {
+        attribute: None if attribute in own else value
+        for attribute, value in before.items()
+    }
+    assert device.failed_blocks == {block.name}
