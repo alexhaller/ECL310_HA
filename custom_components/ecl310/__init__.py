@@ -11,6 +11,7 @@ from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
     DataUpdateCoordinator,
@@ -152,9 +153,13 @@ class BaseEntity(CoordinatorEntity[ECL310Coordinator]):
 
     has_entity_name = True
 
-    def __init__(self, coordinator: ECL310Coordinator) -> None:
+    def __init__(
+        self, coordinator: ECL310Coordinator, description: EntityDescription
+    ) -> None:
         super().__init__(coordinator)
         self._device = coordinator.data
+        self.entity_description = description
+        self._attr_unique_id = f"{self._base_id}_{description.key}"
 
     @property
     def _base_id(self) -> str:

@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import BaseEntity, ECL310ConfigEntry, ECL310Coordinator
+from . import BaseEntity, ECL310ConfigEntry
 from .const import (
     REG_HEATING_COMFORT_TEMP,
     REG_HEATING_SAVING_TEMP,
@@ -113,15 +113,6 @@ class ECL310NumberEntity(BaseEntity, NumberEntity):
     """A writable temperature setpoint for the ECL 310."""
 
     entity_description: ECL310NumberDescription
-
-    def __init__(
-        self,
-        coordinator: ECL310Coordinator,
-        description: ECL310NumberDescription,
-    ) -> None:
-        super().__init__(coordinator)
-        self.entity_description = description
-        self._attr_unique_id = f"{self._base_id}_{description.key}"
 
     @property
     def native_value(self) -> float | None:
