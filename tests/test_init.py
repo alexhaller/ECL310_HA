@@ -5,10 +5,16 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest.mock import patch
 
+import pytest
 from homeassistant.components.number import NumberService, NumberServiceArgument
 from homeassistant.components.select import SelectService, SelectServiceArgument
+from homeassistant.components.sensor import ATTR_STATE_CLASS
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_ENTITY_ID
+from homeassistant.const import (
+    ATTR_DEVICE_CLASS,
+    ATTR_ENTITY_ID,
+    ATTR_UNIT_OF_MEASUREMENT,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -20,8 +26,34 @@ from custom_components.ecl310.const import (
     REG_HEATING_COMFORT_TEMP,
     REG_HEATING_OP_MODE,
 )
+from custom_components.ecl310.sensor import (
+    ECL310_SENSORS,
+    SONOMETER_SENSORS,
+    ECL310SensorDescription,
+)
 
 from .conftest import HOST, FakeModbusClient
+
+# What the register map of conftest decodes to, by sensor key
+SENSOR_VALUES: dict[str, float] = {
+    "outside_temp": -3.5,
+    "outside_temp_min": -8.0,
+    "outside_temp_max": 12.0,
+    "heating_flow_temp": 45.0,
+    "heating_return_temp": 35.0,
+    "heating_status": 3,
+    "warmwater_flow_temp": 52.0,
+    "warmwater_return_temp": 30.0,
+    "warmwater_status": 4,
+    "heating_op_mode_status": 1,
+    "warmwater_op_mode_status": 2,
+    "sonometer_t_flow": 60.0,
+    "sonometer_t_return": 40.0,
+    "sonometer_flow": 0.0,
+    "sonometer_power": 0.0,
+    "sonometer_volume": 1234.5,
+    "sonometer_energy": 6789.0,
+}
 
 
 def _entity_id(hass: HomeAssistant, platform: str, key: str) -> str:
@@ -55,6 +87,56 @@ async def test_setup_creates_entities(
     mode = hass.states.get(_entity_id(hass, "select", "heating_op_mode"))
     assert mode is not None
     assert mode.state == "scheduled"
+
+
+@pytest.mark.parametrize(
+    ("description", "sonometer"),
+    [
+        *(pytest.param(d, False, id=d.key) for d in ECL310_SENSORS),
+        *(pytest.param(d, True, id=d.key) for d in SONOMETER_SENSORS),
+    ],
+)
+async def test_sensor_state(
+    hass: HomeAssistant,
+    modbus: type[FakeModbusClient],
+    config_entry: MockConfigEntry,
+    description: ECL310SensorDescription,
+    sonometer: bool,
+) -> None:
+    await _setup(hass, config_entry)
+    entity_registry = er.async_get(hass)
+    device_registry = dr.async_get(hass)
+
+    key = f"sonometer_{description.key}" if sonometer else description.key
+    registry_entry = entity_registry.async_get(_entity_id(hass, "sensor", key))
+    assert registry_entry is not None
+    assert registry_entry.translation_key == description.translation_key
+    assert registry_entry.entity_category is description.entity_category
+
+    state = hass.states.get(registry_entry.entity_id)
+    assert state is not None
+    assert float(state.state) == SENSOR_VALUES[description.key]
+    assert (
+        state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+        == description.native_unit_of_measurement
+    )
+    assert state.attributes.get(ATTR_DEVICE_CLASS) == description.device_class
+    assert state.attributes.get(ATTR_STATE_CLASS) == description.state_class
+
+    controller = device_registry.async_get_device_by_identifier(
+        (DOMAIN, HOST), config_entry.entry_id
+    )
+    assert controller is not None
+    assert registry_entry.device_id is not None
+    device = device_registry.async_get(registry_entry.device_id)
+    assert device is not None
+    if sonometer:
+        assert device.identifiers == {(DOMAIN, f"{HOST}_sonometer")}
+        assert device.name == "Sonometer 40"
+        assert device.via_device_id == controller.id
+    else:
+        assert device.id == controller.id
+        assert device.via_device_id is None
 
 
 async def test_sonometer_is_a_device_behind_the_controller(
