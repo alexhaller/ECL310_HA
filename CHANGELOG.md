@@ -1,3 +1,13 @@
+## [3.1.5](https://github.com/alexhaller/ECL310_HA/compare/v3.1.4...v3.1.5) (2026-12-20)
+
+### Bug Fixes
+
+* fail the poll when the controller refuses every register block ([47eb784](https://github.com/alexhaller/ECL310_HA/commit/47eb7846e3a507d5be375aa6c4be985bfe2f457e))
+* read a register when testing the connection ([a064072](https://github.com/alexhaller/ECL310_HA/commit/a0640721732fe73aa94dc6fd4c0c03b69df59738))
+* report unexpected errors of the connection test as unknown ([7bc3996](https://github.com/alexhaller/ECL310_HA/commit/7bc3996959a459b1c7ebfb449b93e709668b3ecc))
+* serialize the polls and writes on the shared Modbus connection ([49e080d](https://github.com/alexhaller/ECL310_HA/commit/49e080d1986ef6e015df615c9499daeaeb91450f))
+* update the operating mode status sensors with the adaptive poll ([e8d39a9](https://github.com/alexhaller/ECL310_HA/commit/e8d39a970ec59b1e24931e385cc52b6a0318b8dd))
+
 ## [3.1.4](https://github.com/alexhaller/ECL310_HA/compare/v3.1.3...v3.1.4) (2026-12-20)
 
 ### Bug Fixes
