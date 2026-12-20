@@ -159,7 +159,7 @@ async def _test_connection(host: str, port: int, slave: int) -> None:
     """Attempt a connection and a single register read."""
     device = ECL310Device(host=host, port=port, slave=slave)
     try:
-        await device.async_connect()
+        await device.async_probe()
     except Exception as err:
         raise CannotConnect from err
     finally:
