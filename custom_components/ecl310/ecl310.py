@@ -11,7 +11,18 @@ from homeassistant.exceptions import HomeAssistantError
 from pymodbus.client import AsyncModbusTcpClient
 from pymodbus.exceptions import ModbusException
 
-from .const import REG_OUTSIDE_MAX, REG_OUTSIDE_MIN, REG_OUTSIDE_TEMP
+from .const import (
+    REG_HEATING_COMFORT_TEMP,
+    REG_HEATING_FLOW_TEMP,
+    REG_HEATING_OP_MODE,
+    REG_HEATING_STATUS,
+    REG_OUTSIDE_MAX,
+    REG_OUTSIDE_MIN,
+    REG_OUTSIDE_TEMP,
+    REG_SONOMETER_T_FLOW,
+    REG_SONOMETER_VOLUME,
+    REG_WARMWATER_COMFORT_TEMP,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -191,7 +202,7 @@ class ECL310Device:
     ) -> None:
         r = await self._read(
             "Outside temperature",
-            client.read_input_registers(10200, count=1, device_id=slave),
+            client.read_input_registers(REG_OUTSIDE_TEMP, count=1, device_id=slave),
             "outside_temp",
         )
         if r is not None:
@@ -203,7 +214,9 @@ class ECL310Device:
         # 10202–10205: heat_flow(0), ww_flow(1), heat_ret(2), ww_ret(3)
         r = await self._read(
             "Circuit temperature",
-            client.read_input_registers(10202, count=4, device_id=slave),
+            client.read_input_registers(
+                REG_HEATING_FLOW_TEMP, count=4, device_id=slave
+            ),
             "heating_flow_temp",
             "warmwater_flow_temp",
             "heating_return_temp",
@@ -221,7 +234,7 @@ class ECL310Device:
         # 6005–6010: t_flow(0), t_return(1), flow uint32(2-3), power uint32(4-5)
         r = await self._read(
             "Sonometer live",
-            client.read_input_registers(6005, count=6, device_id=slave),
+            client.read_input_registers(REG_SONOMETER_T_FLOW, count=6, device_id=slave),
             "sonometer_t_flow",
             "sonometer_t_return",
             "sonometer_flow",
@@ -239,7 +252,7 @@ class ECL310Device:
         # 6011–6014: volume uint32(0-1), energy uint32(2-3)
         r = await self._read(
             "Sonometer totals",
-            client.read_input_registers(6011, count=4, device_id=slave),
+            client.read_input_registers(REG_SONOMETER_VOLUME, count=4, device_id=slave),
             "sonometer_volume",
             "sonometer_energy",
         )
@@ -271,7 +284,9 @@ class ECL310Device:
     ) -> None:
         r = await self._read(
             "Operating mode",
-            client.read_holding_registers(4200, count=2, device_id=slave),
+            client.read_holding_registers(
+                REG_HEATING_OP_MODE, count=2, device_id=slave
+            ),
             "heating_op_mode",
             "warmwater_op_mode",
         )
@@ -284,7 +299,7 @@ class ECL310Device:
     ) -> None:
         r = await self._read(
             "Status",
-            client.read_holding_registers(4210, count=2, device_id=slave),
+            client.read_holding_registers(REG_HEATING_STATUS, count=2, device_id=slave),
             "heating_status",
             "warmwater_status",
         )
@@ -297,7 +312,9 @@ class ECL310Device:
     ) -> None:
         r = await self._read(
             "Heating setpoint",
-            client.read_holding_registers(11179, count=2, device_id=slave),
+            client.read_holding_registers(
+                REG_HEATING_COMFORT_TEMP, count=2, device_id=slave
+            ),
             "heating_comfort_temp",
             "heating_saving_temp",
         )
@@ -310,7 +327,9 @@ class ECL310Device:
     ) -> None:
         r = await self._read(
             "Warm water setpoint",
-            client.read_holding_registers(12189, count=2, device_id=slave),
+            client.read_holding_registers(
+                REG_WARMWATER_COMFORT_TEMP, count=2, device_id=slave
+            ),
             "warmwater_comfort_temp",
             "warmwater_saving_temp",
         )
