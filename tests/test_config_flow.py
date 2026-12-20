@@ -9,9 +9,16 @@ import pytest
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
+from pymodbus.exceptions import ModbusIOException
+from pymodbus.pdu import ExceptionResponse
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.ecl310.const import CONF_ACTIVE_INTERVAL, CONF_SLAVE, DOMAIN
+from custom_components.ecl310.const import (
+    CONF_ACTIVE_INTERVAL,
+    CONF_SLAVE,
+    DOMAIN,
+    REG_OUTSIDE_TEMP,
+)
 
 from .conftest import ENTRY_DATA, HOST, FakeModbusClient
 
@@ -50,15 +57,37 @@ async def test_any_host_that_connects_is_accepted(
     assert result["result"].unique_id == host
 
 
+@pytest.mark.usefixtures("modbus")
 async def test_cannot_connect(hass: HomeAssistant) -> None:
-    with patch(
-        "custom_components.ecl310.config_flow.ECL310Device.async_connect",
-        side_effect=ConnectionError,
-    ):
+    with patch.object(FakeModbusClient, "connect", autospec=True, return_value=False):
         result = await _submit(hass, {"host": HOST})
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"return_value": ExceptionResponse(4, exception_code=2)},
+        {"side_effect": ModbusIOException("no reply")},
+    ],
+    ids=["refused", "no reply"],
+)
+async def test_cannot_connect_when_the_test_read_fails(
+    hass: HomeAssistant, modbus: type[FakeModbusClient], answer: dict
+) -> None:
+    """A port that accepts the connection is not yet a controller that answers."""
+    with patch.object(
+        FakeModbusClient, "read_input_registers", autospec=True, **answer
+    ) as read:
+        result = await _submit(hass, {"host": HOST, "port": 502, CONF_SLAVE: 9})
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert read.await_args.kwargs == {"count": 1, "device_id": 9}
+    assert read.await_args.args[1] == REG_OUTSIDE_TEMP
+    assert not modbus.instances[0].connected
 
 
 @pytest.mark.usefixtures("modbus")
