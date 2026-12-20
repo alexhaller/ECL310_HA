@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable
 from typing import Any
@@ -39,6 +40,8 @@ class ECL310Device:
         self._port = port
         self._slave = slave
         self._client: AsyncModbusTcpClient | None = None
+        # Both coordinators and the entity writes share the one connection
+        self._lock = asyncio.Lock()
         # Register blocks whose last read the controller answered with an error
         self._failed_blocks: set[str] = set()
 
@@ -74,8 +77,8 @@ class ECL310Device:
         """Register blocks the controller currently refuses to read."""
         return frozenset(self._failed_blocks)
 
-    async def async_connect(self) -> None:
-        """Open and verify the Modbus TCP connection."""
+    async def _connect(self) -> None:
+        """Open and verify the Modbus TCP connection; the caller holds the lock."""
         if self._client is None:
             self._client = AsyncModbusTcpClient(host=self._host, port=self._port)
         if not self._client.connected:
@@ -91,14 +94,15 @@ class ECL310Device:
         Raises ConnectionError if the controller is unreachable or does not
         answer the read with a value.
         """
-        await self.async_connect()
-        assert self._client is not None
-        try:
-            result = await self._client.read_input_registers(
-                REG_OUTSIDE_TEMP, count=1, device_id=self._slave
-            )
-        except ModbusException as err:
-            raise ConnectionError(f"Modbus read error: {err}") from err
+        async with self._lock:
+            await self._connect()
+            assert self._client is not None
+            try:
+                result = await self._client.read_input_registers(
+                    REG_OUTSIDE_TEMP, count=1, device_id=self._slave
+                )
+            except ModbusException as err:
+                raise ConnectionError(f"Modbus read error: {err}") from err
         if result.isError():
             raise ConnectionError(f"ECL 310 refused the test read: {result}")
 
@@ -110,32 +114,34 @@ class ECL310Device:
 
     async def async_update_slow(self) -> None:
         """Read slow registers: outside temp, min/max, status, sonometer totals."""
-        await self.async_connect()
-        client = self._client
-        assert client is not None
-        slave = self._slave
-        try:
-            await self._read_outside_temp(client, slave)
-            await self._read_outside_minmax(client, slave)
-            await self._read_holding_status(client, slave)
-            await self._read_sonometer_totals(client, slave)
-        except ModbusException as err:
-            raise ConnectionError(f"Modbus read error: {err}") from err
+        async with self._lock:
+            await self._connect()
+            client = self._client
+            assert client is not None
+            slave = self._slave
+            try:
+                await self._read_outside_temp(client, slave)
+                await self._read_outside_minmax(client, slave)
+                await self._read_holding_status(client, slave)
+                await self._read_sonometer_totals(client, slave)
+            except ModbusException as err:
+                raise ConnectionError(f"Modbus read error: {err}") from err
 
     async def async_update_fast(self) -> None:
         """Read fast registers: circuit temps, op modes, setpoints, sonometer live."""
-        await self.async_connect()
-        client = self._client
-        assert client is not None
-        slave = self._slave
-        try:
-            await self._read_sonometer_live(client, slave)
-            await self._read_circuit_temperatures(client, slave)
-            await self._read_holding_modes(client, slave)
-            await self._read_holding_heating_setpoints(client, slave)
-            await self._read_holding_warmwater_setpoints(client, slave)
-        except ModbusException as err:
-            raise ConnectionError(f"Modbus read error: {err}") from err
+        async with self._lock:
+            await self._connect()
+            client = self._client
+            assert client is not None
+            slave = self._slave
+            try:
+                await self._read_sonometer_live(client, slave)
+                await self._read_circuit_temperatures(client, slave)
+                await self._read_holding_modes(client, slave)
+                await self._read_holding_heating_setpoints(client, slave)
+                await self._read_holding_warmwater_setpoints(client, slave)
+            except ModbusException as err:
+                raise ConnectionError(f"Modbus read error: {err}") from err
 
     async def _read(
         self, block: str, request: Awaitable[Any], *fields: str
@@ -299,11 +305,12 @@ class ECL310Device:
     async def _write(self, address: int, raw: int, what: str) -> None:
         """Write one holding register and turn every failure into a clear error."""
         try:
-            await self.async_connect()
-            assert self._client is not None
-            result = await self._client.write_register(
-                address, raw, device_id=self._slave
-            )
+            async with self._lock:
+                await self._connect()
+                assert self._client is not None
+                result = await self._client.write_register(
+                    address, raw, device_id=self._slave
+                )
         except (ModbusException, OSError) as err:
             raise HomeAssistantError(
                 f"Cannot reach the ECL 310 to write register {address}: {err}"
