@@ -22,12 +22,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import (
-    BaseEntity,
-    ECL310ConfigEntry,
-    ECL310Coordinator,
-    stable_id,
-)
+from . import BaseEntity, ECL310ConfigEntry, ECL310Coordinator
 from .const import DOMAIN
 from .ecl310 import ECL310Device
 
@@ -207,10 +202,8 @@ async def async_setup_entry(
     data = entry.runtime_data
     coordinator = data.coordinator
     slow_coordinator = data.slow_coordinator
-    base_id = stable_id(entry)
-    main_device_id = data.main_device_id
 
-    entities: list[ECL310SensorEntity | SonometerSensorEntity] = [
+    entities: list[ECL310SensorEntity] = [
         ECL310SensorEntity(slow_coordinator if desc.slow else coordinator, desc)
         for desc in ECL310_SENSORS
     ]
@@ -218,8 +211,7 @@ async def async_setup_entry(
         SonometerSensorEntity(
             slow_coordinator if desc.slow else coordinator,
             desc,
-            base_id,
-            main_device_id,
+            data.main_device_id,
         )
         for desc in SONOMETER_SENSORS
     ]
@@ -245,23 +237,19 @@ class ECL310SensorEntity(BaseEntity, SensorEntity):
         return self.entity_description.value_fn(self._device)
 
 
-class SonometerSensorEntity(BaseEntity, SensorEntity):
+class SonometerSensorEntity(ECL310SensorEntity):
     """A sensor entity for the Sonometer 40 sub-device."""
-
-    entity_description: ECL310SensorDescription
 
     def __init__(
         self,
         coordinator: ECL310Coordinator,
         description: ECL310SensorDescription,
-        base_id: str,
         main_device_id: str,
     ) -> None:
-        super().__init__(coordinator)
-        self.entity_description = description
-        self._attr_unique_id = f"{base_id}_sonometer_{description.key}"
+        super().__init__(coordinator, description)
+        self._attr_unique_id = f"{self._base_id}_sonometer_{description.key}"
         self._sonometer_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{base_id}_sonometer")},
+            identifiers={(DOMAIN, f"{self._base_id}_sonometer")},
             name="Sonometer 40",
             manufacturer="Danfoss",
             model="Sonometer 40",
@@ -271,7 +259,3 @@ class SonometerSensorEntity(BaseEntity, SensorEntity):
     @property
     def device_info(self) -> DeviceInfo:
         return self._sonometer_device_info
-
-    @property
-    def native_value(self) -> float | int | None:
-        return self.entity_description.value_fn(self._device)
