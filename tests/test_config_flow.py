@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ecl310.const import CONF_ACTIVE_INTERVAL, CONF_SLAVE, DOMAIN
 
-from .conftest import ENTRY_DATA, HOST
+from .conftest import ENTRY_DATA, HOST, FakeModbusClient
 
 
 async def _submit(hass: HomeAssistant, user_input: dict) -> dict:
@@ -20,6 +21,12 @@ async def _submit(hass: HomeAssistant, user_input: dict) -> dict:
         DOMAIN, context={"source": SOURCE_USER}
     )
     return await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
+
+
+async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
 
 
 @pytest.mark.usefixtures("modbus")
@@ -66,6 +73,7 @@ async def test_already_configured(
     assert result["reason"] == "already_configured"
 
 
+@pytest.mark.usefixtures("modbus")
 async def test_options_flow_bounds_the_active_interval(
     hass: HomeAssistant, config_entry: MockConfigEntry
 ) -> None:
@@ -80,8 +88,63 @@ async def test_options_flow_bounds_the_active_interval(
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {CONF_ACTIVE_INTERVAL: 10}
     )
+    await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert config_entry.options == {CONF_ACTIVE_INTERVAL: 10}
+
+
+async def test_options_change_reloads_once_and_applies_the_interval(
+    hass: HomeAssistant,
+    modbus: type[FakeModbusClient],
+    config_entry: MockConfigEntry,
+) -> None:
+    await _setup(hass, config_entry)
+    assert len(modbus.instances) == 1
+
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_ACTIVE_INTERVAL: 10}
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert config_entry.state is ConfigEntryState.LOADED
+    # Every setup builds one client, so a second reload would leave a third
+    assert len(modbus.instances) == 2
+    assert not modbus.instances[0].connected
+    assert modbus.instances[1].connected
+
+    coordinator = config_entry.runtime_data.coordinator
+    modbus.instances[1].input[6008] = 125  # flow 12.5
+    await coordinator.async_refresh()
+    assert coordinator.update_interval == timedelta(seconds=10)
+
+
+async def test_reconfigure_reloads_once(
+    hass: HomeAssistant,
+    modbus: type[FakeModbusClient],
+    config_entry: MockConfigEntry,
+) -> None:
+    await _setup(hass, config_entry)
+    result = await config_entry.start_reconfigure_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"host": "192.168.1.99", "port": 1502, CONF_SLAVE: 2}
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert config_entry.state is ConfigEntryState.LOADED
+    # The setup, the connection test of the flow, and one client for the one reload
+    assert [client.host for client in modbus.instances] == [
+        HOST,
+        "192.168.1.99",
+        "192.168.1.99",
+    ]
+    assert not modbus.instances[0].connected
+    assert modbus.instances[2].port == 1502
+    assert modbus.instances[2].connected
 
 
 @pytest.mark.usefixtures("modbus")

@@ -135,15 +135,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ECL310ConfigEntry) -> bo
         main_device_id=main_device.id,
     )
 
-    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
-
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
-
-
-async def _async_reload_entry(hass: HomeAssistant, entry: ECL310ConfigEntry) -> None:
-    """Reload the config entry when its options or connection details change."""
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ECL310ConfigEntry) -> bool:

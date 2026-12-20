@@ -9,7 +9,7 @@ from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
-    OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
@@ -45,8 +45,8 @@ class ECL310ConfigFlow(ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        return ECL310OptionsFlow(config_entry)
+    def async_get_options_flow(config_entry: ConfigEntry) -> ECL310OptionsFlow:
+        return ECL310OptionsFlow()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -133,11 +133,8 @@ class ECL310ConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
-class ECL310OptionsFlow(OptionsFlow):
-    """Options flow for ECL 310."""
-
-    def __init__(self, config_entry: ConfigEntry) -> None:
-        self._config_entry = config_entry
+class ECL310OptionsFlow(OptionsFlowWithReload):
+    """Options flow for ECL 310; a changed option reloads the entry."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -146,9 +143,7 @@ class ECL310OptionsFlow(OptionsFlow):
             return self.async_create_entry(data=user_input)
 
         current = int(
-            self._config_entry.options.get(
-                CONF_ACTIVE_INTERVAL, DEFAULT_ACTIVE_INTERVAL
-            )
+            self.config_entry.options.get(CONF_ACTIVE_INTERVAL, DEFAULT_ACTIVE_INTERVAL)
         )
         schema = probatio.Schema(
             {
