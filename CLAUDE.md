@@ -53,8 +53,9 @@ The Sonometer 40 is connected to the ECL 310 via M-Bus (not directly via Modbus/
 ## Project-specific notes
 
 - **Domain**: `ecl310`; `requirements: ["pymodbus>=3.10.0"]` — HA core does not install pymodbus by itself (only its Modbus integration declares it, pinned `==3.13.1` in HA 2026.11), so it must be declared. Keep it a lower bound, never an exact pin: an exact pin other than core Modbus's would break that integration. 3.10 is the first release with the `device_id=` keyword
+- **Minimum HA Core is 2026.11.0** (`hacs.json`), higher than the general 2026.9.0: setup registers the controller with `async_get_or_create_from_info`, which HA only has from 2026.11 on
 - **Brand**: `custom_components/ecl310/brand/icon.png` (256×256) + `brand/icon@2x.png` (512×512)
 - **`.releaserc.json`** `prepareCmd` path: `custom_components/ecl310/manifest.json`
 - **Sonometer 40**: exposed as a separate HA sub-device (`via_device_id` = registry id of the controller device); its sensors live in `sensor.py` as `SonometerSensorEntity`
 - **Status registers** 4210/4211: raw integer sensors — value mapping unknown, update if Danfoss documentation clarifies
-- **Saving temp bounds**: heating 5–26 °C, warmwater 40–75 °C (verify against device manual if needed)
+- **Saving temp bounds**: heating 5–26 °C, warmwater 40–80 °C (the A237/A337 operating guide gives no range for the warmwater setpoint itself; the controller lowers it when setpoint + charge difference exceeds `Max. charge T`, parameter ID 12152, factory setting 80 °C)
