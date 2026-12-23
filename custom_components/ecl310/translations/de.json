@@ -1,0 +1,133 @@
+{
+  "options": {
+    "step": {
+      "init": {
+        "title": "ECL 310 Einstellungen",
+        "data": {
+          "active_interval": "Aktives Abfrageintervall (Sekunden, bei Durchfluss > 0)"
+        }
+      }
+    }
+  },
+  "config": {
+    "step": {
+      "user": {
+        "title": "Danfoss ECL 310",
+        "description": "Gib die Verbindungsdaten deines Reglers ECL 310 ein.",
+        "data": {
+          "host": "Host (IP-Adresse oder Hostname)",
+          "port": "Modbus-TCP-Port",
+          "slave_id": "Slave-ID"
+        }
+      },
+      "reconfigure": {
+        "title": "Danfoss ECL 310 neu konfigurieren",
+        "description": "Gib die neuen Verbindungsdaten desselben Reglers ECL 310 ein. Seine Entitäten und deren Verlauf bleiben erhalten.",
+        "data": {
+          "host": "Host (IP-Adresse oder Hostname)",
+          "port": "Modbus-TCP-Port",
+          "slave_id": "Slave-ID"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung zum Gerät nicht möglich. Bitte prüfe den Host und versuche es erneut.",
+      "unknown": "Unerwarteter Fehler. Weitere Details stehen im Protokoll."
+    },
+    "abort": {
+      "already_configured": "Dieses Gerät ist bereits konfiguriert.",
+      "reconfigure_successful": "Die Verbindungsdaten wurden aktualisiert."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "outside_temp": {
+        "name": "Außentemperatur"
+      },
+      "outside_temp_min": {
+        "name": "Außentemperatur Minimum"
+      },
+      "outside_temp_max": {
+        "name": "Außentemperatur Maximum"
+      },
+      "heating_flow_temp": {
+        "name": "Heizung Vorlauftemperatur"
+      },
+      "heating_return_temp": {
+        "name": "Heizung Rücklauftemperatur"
+      },
+      "heating_status": {
+        "name": "Heizung Status"
+      },
+      "warmwater_flow_temp": {
+        "name": "Warmwasser Vorlauftemperatur"
+      },
+      "warmwater_return_temp": {
+        "name": "Warmwasser Rücklauftemperatur"
+      },
+      "warmwater_status": {
+        "name": "Warmwasser Status"
+      },
+      "heating_op_mode_status": {
+        "name": "Heizung Status der Betriebsart"
+      },
+      "warmwater_op_mode_status": {
+        "name": "Warmwasser Status der Betriebsart"
+      },
+      "sonometer_t_flow": {
+        "name": "Primär-Vorlauftemperatur"
+      },
+      "sonometer_t_return": {
+        "name": "Primär-Rücklauftemperatur"
+      },
+      "sonometer_flow": {
+        "name": "Durchfluss"
+      },
+      "sonometer_power": {
+        "name": "Leistung"
+      },
+      "sonometer_volume": {
+        "name": "Volumen"
+      },
+      "sonometer_energy": {
+        "name": "Energie"
+      }
+    },
+    "number": {
+      "heating_comfort_temp": {
+        "name": "Heizung Komforttemperatur"
+      },
+      "heating_saving_temp": {
+        "name": "Heizung Spartemperatur"
+      },
+      "warmwater_comfort_temp": {
+        "name": "Warmwasser Komforttemperatur"
+      },
+      "warmwater_saving_temp": {
+        "name": "Warmwasser Spartemperatur"
+      }
+    },
+    "select": {
+      "heating_op_mode": {
+        "name": "Heizung Betriebsart",
+        "state": {
+          "manual": "Handbetrieb",
+          "scheduled": "Zeitprogramm",
+          "comfort": "Komfort",
+          "setback": "Sparen",
+          "frost_protection": "Frostschutz"
+        }
+      },
+      "warmwater_op_mode": {
+        "name": "Warmwasser Betriebsart",
+        "state": {
+          "manual": "Handbetrieb",
+          "scheduled": "Zeitprogramm",
+          "comfort": "Komfort",
+          "setback": "Sparen",
+          "frost_protection": "Frostschutz"
+        }
+      }
+    }
+  }
+}
