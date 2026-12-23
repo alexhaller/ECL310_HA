@@ -1,3 +1,9 @@
+## [3.2.0](https://github.com/alexhaller/ECL310_HA/compare/v3.1.5...v3.2.0) (2026-12-23)
+
+### Features
+
+* add a German translation ([#4](https://github.com/alexhaller/ECL310_HA/issues/4)) ([371afcd](https://github.com/alexhaller/ECL310_HA/commit/371afcd149ba9d17d1b7663420b971f1cc980101))
+
 ## [3.1.5](https://github.com/alexhaller/ECL310_HA/compare/v3.1.4...v3.1.5) (2026-12-20)
 
 ### Bug Fixes
