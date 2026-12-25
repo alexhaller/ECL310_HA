@@ -10,7 +10,6 @@ from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pymodbus.exceptions import ModbusIOException
-from pymodbus.pdu import ExceptionResponse
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ecl310.const import (
@@ -20,7 +19,7 @@ from custom_components.ecl310.const import (
     REG_OUTSIDE_TEMP,
 )
 
-from .conftest import ENTRY_DATA, HOST, FakeModbusClient
+from .conftest import ENTRY_DATA, HOST, FakeModbusClient, RefusedResult
 
 
 async def _submit(hass: HomeAssistant, user_input: dict) -> dict:
@@ -69,7 +68,7 @@ async def test_cannot_connect(hass: HomeAssistant) -> None:
 @pytest.mark.parametrize(
     "answer",
     [
-        {"return_value": ExceptionResponse(4, exception_code=2)},
+        {"return_value": RefusedResult()},
         {"side_effect": ModbusIOException("no reply")},
     ],
     ids=["refused", "no reply"],
