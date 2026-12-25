@@ -8,7 +8,6 @@ from typing import ClassVar
 from unittest.mock import patch
 
 import pytest
-from pymodbus.pdu import ExceptionResponse
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ecl310.const import CONF_SLAVE, DOMAIN
@@ -62,6 +61,20 @@ class _Result:
         return False
 
 
+@dataclass
+class RefusedResult:
+    """The controller's answer to a request it refuses.
+
+    Not pymodbus' own class: that was renamed in 3.17, and the integration only
+    relies on isError().
+    """
+
+    exception_code: int = 2  # illegal data address
+
+    def isError(self) -> bool:
+        return True
+
+
 class FakeModbusClient:
     """Stands in for AsyncModbusTcpClient; reads and writes a register map."""
 
@@ -90,19 +103,19 @@ class FakeModbusClient:
 
     async def read_input_registers(self, address: int, count: int, device_id: int):
         if address in self.refuse_reads:
-            return ExceptionResponse(4, exception_code=2)
+            return RefusedResult()
         return _Result([self.input[a] for a in range(address, address + count)])
 
     async def read_holding_registers(self, address: int, count: int, device_id: int):
         if address in self.refuse_reads:
-            return ExceptionResponse(3, exception_code=2)
+            return RefusedResult()
         return _Result([self.holding[a] for a in range(address, address + count)])
 
     async def write_register(self, address: int, value: int, device_id: int):
         if self.fail_writes_with is not None:
             raise self.fail_writes_with
         if self.reject_writes_with is not None:
-            return ExceptionResponse(6, exception_code=self.reject_writes_with)
+            return RefusedResult(self.reject_writes_with)
         self.writes.append((address, value))
         self.holding[address] = value
         return _Result()
