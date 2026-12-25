@@ -19,7 +19,6 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pymodbus.pdu import ExceptionResponse
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ecl310.const import (
@@ -34,7 +33,7 @@ from custom_components.ecl310.sensor import (
     ECL310SensorDescription,
 )
 
-from .conftest import HOST, FakeModbusClient
+from .conftest import HOST, FakeModbusClient, RefusedResult
 
 # What the register map of conftest decodes to, by sensor key
 SENSOR_VALUES: dict[str, float] = {
@@ -262,13 +261,13 @@ async def test_setup_is_retried_when_the_controller_refuses_every_read(
             FakeModbusClient,
             "read_input_registers",
             autospec=True,
-            return_value=ExceptionResponse(4, exception_code=2),
+            return_value=RefusedResult(),
         ),
         patch.object(
             FakeModbusClient,
             "read_holding_registers",
             autospec=True,
-            return_value=ExceptionResponse(3, exception_code=2),
+            return_value=RefusedResult(),
         ),
     ):
         config_entry.add_to_hass(hass)
